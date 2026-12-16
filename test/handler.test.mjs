@@ -608,8 +608,14 @@ test('splitContext preserves Smart input across fresh and reused frames, includi
   } finally { await server.close() }
 })
 
-test('splitContext is opt-in, works on every mode, and rejects excessive input before sending', async () => {
+test('splitContext is opt-in, works on every mode, and falls back to clipArchive on excessive input', async () => {
   const server = await startFakeQuick({ script: acknowledge })
+  const { mkdtempSync, rmSync, readdirSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const clipRoot = mkdtempSync(join(tmpdir(), 'quick-split-fb-'))
+  const prevClip = process.env.MAGPIE_QUICK_CLIP_DIR
+  process.env.MAGPIE_QUICK_CLIP_DIR = clipRoot
   try {
     const send = (model, options) => handleChatCompletions({
       body: { model, messages: [{ role: 'user', content: 'x'.repeat(524289) }] },
@@ -619,11 +625,17 @@ test('splitContext is opt-in, works on every mode, and rejects excessive input b
     assert.equal((await send('fast', {})).status, 200)
     for (const model of ['smart', 'fast']) {
       const oversized = await send(model, { splitContext: true })
-      assert.equal(oversized.status, 413)
-      assert.equal((await oversized.json()).error.type, 'invalid_request_error')
+      assert.equal(oversized.status, 200)
     }
-    assert.equal(server.state.userMessages.length, 2)
-  } finally { await server.close() }
+    // No fragments: each fallback turn is one single frame.
+    assert.equal(server.state.userMessages.length, 4)
+    assert.ok(readdirSync(join(clipRoot, 'threads')).some((f) => f.endsWith('.md')), 'clipped input archived')
+  } finally {
+    if (prevClip === undefined) delete process.env.MAGPIE_QUICK_CLIP_DIR
+    else process.env.MAGPIE_QUICK_CLIP_DIR = prevClip
+    rmSync(clipRoot, { recursive: true, force: true })
+    await server.close()
+  }
 })
 
 test('splitContext preserves escaped tool results without exposing acknowledgements in SSE', async () => {

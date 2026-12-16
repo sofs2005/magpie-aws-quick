@@ -309,9 +309,9 @@ strips the inner quotes, so escape them there:
   The adapter requests an acknowledgement with web search off and stops
   on unexpected tool activity or a missing acknowledgement. Quick can still
   start a server-side action before the adapter sees it. Use only with
-  trusted input. When on, it takes precedence over `clipArchive`.
+  trusted input. When on, it takes precedence over `clipArchive`; if the input exceeds the split limits below, the turn falls back to a single frame with `clipArchive` instead of failing.
   Rendered input over 512 KiB, more than 12 preliminary turns, or insufficient
-  final-frame space for instructions and attachments returns HTTP 413.
+  final-frame space for instructions and attachments falls back to `clipArchive`.
   Existing tool formatting and instruction extraction still apply.
 - `clipArchive` (default `false`, opt-in): when a rebuilt thread's transcript
   does not fit one 60KB frame, the turns that get dropped are written verbatim
@@ -417,7 +417,7 @@ browser or in a private/incognito window, without signing out of the others.
   a policy too large for one frame is primed verbatim into a dedicated Quick
   thread (cached per policy, rotated periodically), so the classifier still
   sees every rule; only a policy beyond ~400 KB or an un-fittable request
-  returns HTTP 413. The first review after a policy change pays a few seconds
+  falls back to `clipArchive`. The first review after a policy change pays a few seconds
   of priming; later ones are as fast as a normal turn.
 
 ## Security & credentials
