@@ -126,3 +126,22 @@ test('clipArchive leaves a transcript that fits untouched (no reserve held back)
   assert.equal(await small({ clipArchive: true }), await small({}))
   assert.equal(clips().length, before, 'nothing is written when nothing was dropped')
 })
+
+test('shortened tool marks point at the archive file, not at re-running', async () => {
+  fake.state.userMessages.length = 0
+  const res = await handleChatCompletions({
+    body: { model: 'smart', messages: [
+      { role: 'user', content: 'run it' },
+      { role: 'assistant', content: '', tool_calls: [{ id: 'c1', type: 'function', function: { name: 'exec_command', arguments: '{}' } }] },
+      { role: 'tool', tool_call_id: 'c1', name: 'exec_command', content: 'Z'.repeat(120000) },
+    ], tools },
+    outpostMgr,
+    options: { toolConvention: 'json', identity: 'clip-test-mark', clipArchive: true },
+  })
+  await res.text()
+  const text = fake.state.userMessages[0].payload.text
+  assert.doesNotMatch(text, /re-run the tool with a narrower range/)
+  assert.match(text, /full text (is )?saved in/i)
+  assert.ok(clips().length > 0, 'archive file written')
+  assert.ok(Buffer.byteLength(text) < 64 * 1024)
+})
