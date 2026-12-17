@@ -313,17 +313,19 @@ strips the inner quotes, so escape them there:
   Rendered input over 512 KiB, more than 12 preliminary turns, or insufficient
   final-frame space for instructions and attachments falls back to `clipArchive`.
   Existing tool formatting and instruction extraction still apply.
-- `clipArchive` (default `false`, opt-in): when a rebuilt thread's transcript
-  does not fit one 60KB frame, the turns that get dropped are written verbatim
-  to `<store>/threads/<thread>-<time>.md` and the frame carries an index plus
-  that path, instead of only the line "N earlier message(s) omitted". Off by
-  default: the dropped blocks are your own content (tool output, possibly
-  secrets and private code), so writing them to disk has to be a choice.
-  The directory is the plugin's store dir (`%APPDATA%\magpie-aws-quick\` on
-  Windows, `~/.config/magpie-aws-quick/` on Linux,
-  `~/Library/Application Support/magpie-aws-quick/` on macOS) plus
-  `threads/`; the newest 40 files are kept, older ones are pruned. The note
-  never claims a file exists unless one was actually written.
+- `clipArchive` (default `false`, opt-in): whenever the 60KB frame has to cut
+  something (a rebuilt thread dropping old turns, a reused thread whose new
+  input is too large, tool results or long messages shortened in the middle),
+  the full original text is written to `<store>/threads/<thread>-<time>.md` and
+  the frame points at it (index plus path; shortened blocks get the path inline)
+  instead of only saying something was omitted. In JSON tool mode tool output
+  is no longer pre-cut to 12000 chars. Off by default because this writes your
+  own content (tool output, possibly secrets) to disk. The directory is the
+  plugin's store dir (`%APPDATA%\magpie-aws-quick\` on Windows,
+  `~/.config/magpie-aws-quick/` on Linux,
+  `~/Library/Application Support/magpie-aws-quick/` on macOS) plus `threads/`;
+  the newest 40 files are kept. The client note says whether the original was
+  archived (and uploaded) or not saved.
 - `clipArchiveUpload` (default `true` when `clipArchive` is on; set `false` to
   opt out): also upload the archive as a thread attachment, so the model can
   read it even when the plugin runs on a different machine than the client's

@@ -255,13 +255,15 @@ magpie login aws-quick              # 按提示选择登录方式
   开启后优先于 `clipArchive`。渲染后的正文超过 512 KiB、
   预备段超过 12 段或末帧无法容纳指令和附件时返回 HTTP 413。
   工具格式转换和指令提取规则保持不变。
-- `clipArchive`（默认 `false`，需显式开启）：重建 thread 时对话放不进一个 60KB
-  消息帧，被丢掉的轮次会原样写入 `<store>/threads/<thread>-<time>.md`，消息帧里
-  带上索引和文件路径，而不只是一句"省略了 N 条消息"。默认关闭，因为被丢掉的内容
-  是你自己的数据（工具输出，可能含密钥和私有代码），写盘需要你主动选择。目录是
+- `clipArchive`（默认 `false`，需显式开启）：只要 60KB 消息帧需要截断（重建 thread
+  丢掉旧轮次、复用 thread 时新增内容过大、工具结果或长消息被截掉中间），完整原文
+  都会写入 `<store>/threads/<thread>-<time>.md`，消息帧里带上索引和路径（被缩短的
+  块在截断处直接写路径），而不只是一句"已省略"。JSON 工具模式下工具输出也不再预先
+  切到 12000 字符。默认关闭，因为会把你自己的数据（工具输出，可能含密钥）写盘。目录是
   插件的存储目录（Windows 是 `%APPDATA%\magpie-aws-quick\`，Linux 是
   `~/.config/magpie-aws-quick/`，macOS 是 `~/Library/Application Support/magpie-aws-quick/`）
-  加 `threads/`，保留最新 40 个文件。
+  加 `threads/`，保留最新 40 个文件。给你看的提示会写明原文是"已存档（并上传为线程
+  附件）"还是"未保存"。
 - `clipArchiveUpload`（开了 `clipArchive` 时默认 `true`，设 `false` 关闭）：同时把
   存档作为 thread 附件上传，插件和客户端工具不在同一台机器时模型也能读到。每次截断
   多一次上传和 DLP 扫描。不开 `clipArchive` 时无效。

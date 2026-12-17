@@ -42,7 +42,7 @@
  *   showQuickTools surface Quick's own tool_start events as [Quick: name] reasoning lines (default true)
  *   stableDeviceId direct sessions send a stable per-account device id as outpostId, like the desktop (default true; false = empty)
  *   splitContext send oversized input in acknowledged turns (default false, uses additional requests)
- *   clipArchive   write the turns dropped by the 60KB frame to <store>/threads/ and point at them (default false; opt-in, writes your content to disk)
+ *   clipArchive   archive the full text of anything the 60KB frame cuts to <store>/threads/ and point at it (default false; opt-in, writes your content to disk)
  *   clipArchiveUpload also upload that file as a thread attachment (default true when clipArchive is on; false opts out)
  *   log          function(line) for plugin diagnostics
  *
