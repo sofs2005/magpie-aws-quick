@@ -43,7 +43,7 @@
  *   stableDeviceId direct sessions send a stable per-account device id as outpostId, like the desktop (default true; false = empty)
  *   splitContext send oversized input in acknowledged turns (default false, uses additional requests)
  *   clipArchive   write the turns dropped by the 60KB frame to <store>/threads/ and point at them (default false; opt-in, writes your content to disk)
- *   clipArchiveUpload also upload that file as a thread attachment (default false; opt-in, needs clipArchive)
+ *   clipArchiveUpload also upload that file as a thread attachment (default true when clipArchive is on; false opts out)
  *   log          function(line) for plugin diagnostics
  *
  * Models are Quick's agent modes, not raw model ids:

@@ -262,9 +262,9 @@ magpie login aws-quick              # 按提示选择登录方式
   插件的存储目录（Windows 是 `%APPDATA%\magpie-aws-quick\`，Linux 是
   `~/.config/magpie-aws-quick/`，macOS 是 `~/Library/Application Support/magpie-aws-quick/`）
   加 `threads/`，保留最新 40 个文件。
-- `clipArchiveUpload`（默认 `false`，需显式开启）：同时把这个文件作为 thread 附件
-  上传，给无法读取本地路径的客户端用。默认关闭：每次裁剪多一次往返，而且 smart
-  曾把附件通道当成外部数据。需要和 `clipArchive` 一起开启。
+- `clipArchiveUpload`（开了 `clipArchive` 时默认 `true`，设 `false` 关闭）：同时把
+  存档作为 thread 附件上传，插件和客户端工具不在同一台机器时模型也能读到。每次截断
+  多一次上传和 DLP 扫描。不开 `clipArchive` 时无效。
 - `streamContinuations`（默认 `1`）：Quick 限制单轮输出（约 64k token，十分钟
   左右），超出会以一句笼统的 "Something went wrong" 中止。如果此时模型还只在思考、
   没有向客户端输出正文或工具调用，插件会在同一个 thread 里带上推理结尾请它接着写，

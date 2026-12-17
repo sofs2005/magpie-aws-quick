@@ -324,11 +324,11 @@ strips the inner quotes, so escape them there:
   `~/Library/Application Support/magpie-aws-quick/` on macOS) plus
   `threads/`; the newest 40 files are kept, older ones are pruned. The note
   never claims a file exists unless one was actually written.
-- `clipArchiveUpload` (default `false`, opt-in): also upload the clip file
-  through the cloud attachment channel, for clients whose tool list cannot
-  read a local path. Off by default: it costs an extra round-trip per clipped
-  turn, and smart has been observed to read the attachment channel as external
-  data. Only meaningful together with `clipArchive`.
+- `clipArchiveUpload` (default `true` when `clipArchive` is on; set `false` to
+  opt out): also upload the archive as a thread attachment, so the model can
+  read it even when the plugin runs on a different machine than the client's
+  tools. Costs one extra upload plus DLP scan per clipped turn. Has no effect
+  without `clipArchive`.
 - `streamContinuations` (default `1`): Quick caps one turn's output (about
   64k tokens, ~10 minutes) and cuts the turn off with a generic "Something went
   wrong". When that happens while the model is still only reasoning — no text
