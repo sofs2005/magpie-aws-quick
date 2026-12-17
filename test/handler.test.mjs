@@ -655,6 +655,8 @@ test('splitContext preserves escaped tool results without exposing acknowledgeme
     assert.ok(frames.length > 1)
     for (const frame of frames) assert.ok(frameBytes(frame.thread_id, frame) <= UPSTREAM_TEXT_LIMIT)
     assert.ok(frames.map(frame => frame.text.replace(/^.*?\n/, '').replace(/\nReply only with STORED-\d+$/, '')).join('').includes(content))
+    assert.match(server.state.userMessages.at(-1).payload.text, /ONE complete user message/)
+    assert.match(server.state.userMessages.at(-1).payload.text, /Do not mention fragments/)
   } finally { await server.close() }
 })
 
