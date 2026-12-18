@@ -10,7 +10,7 @@ import path from 'node:path'
 
 import {
   clipDir, clipBody, writeClip, pruneClips, renderIndex, renderNote, hasLocalReadTool,
-  NOTE_CAP, MAX_ATTACH_BYTES, fitForUpload,
+  NOTE_CAP, MAX_ATTACH_BYTES, fitForUpload, splitForUpload,
 } from '../lib/archive.mjs'
 import { renderTranscript } from '../lib/translate.mjs'
 
@@ -167,4 +167,21 @@ test('fitForUpload keeps the header and the newest sections under the limit', ()
   assert.match(content, /sec49 /)
   assert.doesNotMatch(content, /sec0 /)
   assert.match(content, /older sections are in the disk file only/)
+})
+
+test('splitForUpload cuts on sections, newest first, and caps the part count', () => {
+  const blocks = Array.from({ length: 40 }, (_, i) => block('tool', `sec${i} ` + 'q'.repeat(3000), 'execute'))
+  const body = clipBody(blocks, { threadId: 't' })
+  const one = splitForUpload(body, { partBytes: 1024 * 1024 })
+  assert.equal(one.parts.length, 1)
+  assert.equal(one.omitted, 0)
+  const many = splitForUpload(body, { partBytes: 20000, maxParts: 3, threadId: 't' })
+  assert.equal(many.parts.length, 3)
+  assert.ok(many.omitted > 0)
+  for (const p of many.parts) assert.ok(Buffer.byteLength(p.content) <= 20000)
+  assert.match(many.parts[0].content, /part 1\/3/)
+  assert.match(many.parts[0].content, /sec39 /)
+  assert.ok(many.parts[0].from > many.parts[1].to, 'part 1 is newer than part 2')
+  assert.doesNotMatch(many.parts.map((p) => p.content).join(''), /sec0 /)
+  assert.match(many.parts[2].content, /on disk only/)
 })
