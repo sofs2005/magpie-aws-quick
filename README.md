@@ -329,7 +329,9 @@ strips the inner quotes, so escape them there:
 - `clipArchiveUpload` (default `true` when `clipArchive` is on; set `false` to
   opt out): also upload the archive as a thread attachment, so the model can
   read it even when the plugin runs on a different machine than the client's
-  tools. Costs one extra upload plus DLP scan per clipped turn. Has no effect
+  tools. Archives over ~2.9MB are split on section boundaries into up to 10
+  attachments, newest first; anything older stays on disk only. Costs one
+  upload plus DLP scan per part per clipped turn. Has no effect
   without `clipArchive`.
 - `streamContinuations` (default `1`): Quick caps one turn's output (about
   64k tokens, ~10 minutes) and cuts the turn off with a generic "Something went

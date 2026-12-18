@@ -266,7 +266,7 @@ magpie login aws-quick              # 按提示选择登录方式
   附件）"还是"未保存"。
 - `clipArchiveUpload`（开了 `clipArchive` 时默认 `true`，设 `false` 关闭）：同时把
   存档作为 thread 附件上传，插件和客户端工具不在同一台机器时模型也能读到。每次截断
-  多一次上传和 DLP 扫描。不开 `clipArchive` 时无效。
+  多一次上传和 DLP 扫描。超过约 2.9MB 的存档按节拆成最多 10 个附件，最新的在第 1 个，更早的只留在磁盘上。不开 `clipArchive` 时无效。
 - `streamContinuations`（默认 `1`）：Quick 限制单轮输出（约 64k token，十分钟
   左右），超出会以一句笼统的 "Something went wrong" 中止。如果此时模型还只在思考、
   没有向客户端输出正文或工具调用，插件会在同一个 thread 里带上推理结尾请它接着写，
