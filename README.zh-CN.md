@@ -308,6 +308,13 @@ magpie login aws-quick              # 按提示选择登录方式
   Quick 自己的原生工具通道调用了客户端声明的工具，插件会识别该调用并按
   普通 `tool_calls` 返回，并在 Quick 把它重写成文本之前中止本轮。
   Quick 自带工具的执行结果不会映射为 OpenAI `tool_calls`（那是它内部过程）。
+  **提示词保留客户端自己的上下文，并覆盖产品身份。** 除了 Claude Code 的
+  `Contents of …CLAUDE.md` 和 `Primary working directory:`，JSON 提示词还会保留
+  Octop 的 `<agent_memory>` 块（AGENTS.md / MEMORY.md / USER.md）和
+  `Your working directory is <路径>` 这句话。`custom_prompt` 开头会写明会话身份：
+  你是这个客户端应用背后的模型，不是 Amazon Quick；客户端附上的技能列表 / 本轮说明
+  描述的就是你自己的工具——谨慎的模型否则会回答"我是 AWS Quick"、否认客户端工具，
+  并把运行时上下文说成另一个系统的说明。
 - **图片：小图内联，大图走云端上传**：能放进消息帧的内联图片（`data:` URL、
   Anthropic base64 块、工具结果里的图片）仍作为 `user_message.attachments`
   的 base64 发出；更大的图（每张 ≤3MiB、每轮最多 4 张、合计 ≤5MiB、仅限

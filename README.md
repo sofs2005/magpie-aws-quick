@@ -388,6 +388,15 @@ browser or in a private/incognito window, without signing out of the others.
   emits it as a normal `tool_calls` item, stopping the turn before Quick can
   rewrite it as text. Quick's built-in tool results are never mapped to OpenAI
   `tool_calls` (that's its internal process).
+  **The prompt keeps the client's own context and overrides the product
+  identity.** Beside Claude Code's `Contents of …CLAUDE.md` and `Primary
+  working directory:` the JSON prompt also keeps Octop's `<agent_memory>`
+  block (AGENTS.md / MEMORY.md / USER.md) and its `Your working directory is
+  <path>` sentence. `custom_prompt` opens with a session-identity line —
+  the model is the client application's model, not Amazon Quick, and the
+  client's skill list / turn note describes its own tools — because cautious
+  models otherwise answer "I am AWS Quick", disown the client tools and call
+  the runtime context another system's text.
 - **Images: small ones inline, larger ones uploaded.** Inline images (`data:`
   URLs, Anthropic base64 blocks, images inside tool results) that fit the
   frame go as `user_message.attachments` base64; bigger ones (up to 3 MiB
