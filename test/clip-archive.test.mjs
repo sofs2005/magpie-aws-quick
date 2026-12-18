@@ -10,7 +10,7 @@ import path from 'node:path'
 
 import {
   clipDir, clipBody, writeClip, pruneClips, renderIndex, renderNote, hasLocalReadTool,
-  NOTE_CAP, MAX_ATTACH_BYTES,
+  NOTE_CAP, MAX_ATTACH_BYTES, fitForUpload,
 } from '../lib/archive.mjs'
 import { renderTranscript } from '../lib/translate.mjs'
 
@@ -153,4 +153,18 @@ test('renderNote shows the archive path with forward slashes', () => {
   const note = renderNote({ blocks: [block('assistant', 'x')], file: 'C:\\Users\\me\\threads\\t.md', tools: ['Read'] })
   assert.ok(note.includes('Full text on disk: C:/Users/me/threads/t.md'))
   assert.ok(!note.includes('\\'), 'no backslash may reach a JSON tool request')
+})
+
+test('fitForUpload keeps the header and the newest sections under the limit', () => {
+  const blocks = Array.from({ length: 50 }, (_, i) => block('tool', `sec${i} ` + 'q'.repeat(2000), 'execute'))
+  const body = clipBody(blocks, { threadId: 't' })
+  const small = fitForUpload(body, 1024 * 1024)
+  assert.equal(small.partial, false)
+  const { content, partial } = fitForUpload(body, 20000)
+  assert.equal(partial, true)
+  assert.ok(Buffer.byteLength(content) <= 20000)
+  assert.match(content, /clipped conversation/)
+  assert.match(content, /sec49 /)
+  assert.doesNotMatch(content, /sec0 /)
+  assert.match(content, /older sections are in the disk file only/)
 })
