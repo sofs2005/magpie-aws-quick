@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { normalizeTools, aliasClientTools, aliasToolChoice, buildToolPreamble, createToolCallParser, slimSchema, createSourcesStripper, rewriteMessagesForHonestJson } from '../lib/tools.mjs'
+import { normalizeTools, aliasClientTools, aliasToolChoice, buildToolPreamble, createToolCallParser, slimSchema, createSourcesStripper, rewriteMessagesForHonestJson, extractUserInstructionsFull } from '../lib/tools.mjs'
 import { byteLen } from '../lib/translate.mjs'
 
 test('normalizeTools keeps only named function tools', () => {
@@ -604,6 +604,17 @@ test('honest prompt keeps Octop runtime context: <agent_memory> prefs and "Your 
   const bare = buildHonestJsonPrompt([{ name: 'read_file', description: 'read', parameters: { type: 'object' } }], 'You are something.', [])
   assert.ok(!bare.includes('The working directory above'), 'no dangling cwd reference')
   assert.ok(bare.includes('My project, files and shell live on my machine'), 'cwd-free guidance instead')
+})
+
+test('octop <agent_memory>: each file is capped at 12 KB so one huge MEMORY.md cannot crowd out the prompt', () => {
+  const big = '- 记忆条目 filler filler filler\n'.repeat(8000) // ~200 KB
+  const sys = `<agent_memory>\n/a/AGENTS.md\n\n# AGENTS\nshort rules\n\n/a/MEMORY.md\n\n${big}\n\n/a/USER.md\n\nuser profile\n</agent_memory>`
+  const full = extractUserInstructionsFull(sys, [])
+  assert.ok(byteLen(full) < 20 * 1024, `capped (got ${byteLen(full)} bytes)`)
+  assert.ok(full.includes('short rules'), 'small file intact')
+  assert.ok(full.includes('/a/USER.md'), 'following file still present')
+  assert.ok(full.includes('[... truncated]'), 'truncation is marked')
+  assert.ok(full.includes('user profile'), 'later small file survives')
 })
 
 test('honest prompt tells the model to inspect the project instead of asking which codebase', () => {
