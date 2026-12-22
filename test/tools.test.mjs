@@ -776,3 +776,20 @@ test('honest JSON parser: a backtick-quoted <tool_call> in prose stays text, rea
   const ticked = run(['`<tool_call>{"name":"Read","arguments":{"file_path":"b.txt"}}</tool_call>'])
   assert.equal(ticked.calls.length, 1, 'an opening backtick alone does not make a real call literal')
 })
+
+test('honest prompt carries the client skill list as notes, after the helper commands', () => {
+  const prompt = buildHonestJsonPrompt(
+    [{ name: 'read_file', description: 'read', parameters: { type: 'object' } }],
+    '',
+    [],
+    { notes: '[本轮说明]\n技能:\n- **apple-notes**: 通过 memo CLI 管理 Apple Notes。' },
+  )
+  assert.ok(prompt.includes('Skills my local CLI has installed on my machine'), 'notes section present')
+  assert.ok(prompt.includes('[本轮说明]'), 'skill list carried verbatim')
+  assert.ok(
+    prompt.indexOf('Skills my local CLI has installed') > prompt.indexOf('Helper commands my local CLI supports'),
+    'notes follow the helper command list',
+  )
+  // No notes → no section (keeps the prompt byte-identical for other clients).
+  assert.ok(!buildHonestJsonPrompt([{ name: 'read_file', description: 'r', parameters: { type: 'object' } }], '', []).includes('Skills my local CLI has installed'))
+})
