@@ -706,13 +706,15 @@ test('splitContext preserves escaped tool results without exposing acknowledgeme
 })
 
 test('splitContext propagates fragment and final-turn failures before streaming headers', async () => {
-  for (const [event, status, final] of [
+  for (const [event, status, final, frames] of [
     [{ type: 'error', code: 'usage_limit' }, 429],
     [{ type: 'guardrail_blocked', payload: { code: 'usage_limit' } }, 429],
     [{ type: 'guardrail_blocked' }, 400],
     [{ type: 'error', payload: { message: 'That content did not pass our automated check.' } }, 400],
     [{ type: 'guardrail_blocked' }, 400, true],
-    [{ type: 'tool_start' }, 502],
+    // tool activity on a priming frame is retried once (same fragment) before
+    // the turn fails — so the frame is sent twice, not once.
+    [{ type: 'tool_start' }, 502, false, 2],
     [{ type: 'turn_aborted' }, 499],
     [{ type: 'stream_ended' }, 502],
     [{ type: 'message_complete', payload: { text: 'unexpected' } }, 502],
@@ -726,9 +728,53 @@ test('splitContext propagates fragment and final-turn failures before streaming 
         body: { model: 'smart', stream: true, messages: [{ role: 'user', content: 'x'.repeat(90000) }] },
       })
       assert.equal(response.status, status)
-      assert.equal(server.state.userMessages.length, final ? 2 : 1)
+      assert.equal(server.state.userMessages.length, frames ?? (final ? 2 : 1))
     } finally { await server.close() }
   }
+})
+
+test('splitContext retries a priming frame whose reply carried tool activity, then completes', async () => {
+  let strayed = 0
+  const server = await startFakeQuick({ script(payload) {
+    const ack = payload.text.match(/\nReply only with (STORED-\d+)$/)?.[1]
+    if (!ack) return defaultScript(payload)
+    if (ack === 'STORED-2' && strayed++ === 0) return [{ type: 'tool_start' }]
+    // a real Quick turn opens with message_start — the stale-tail guard only
+    // lifts on turn activity, so the retry must look like a fresh turn
+    return [{ type: 'message_start', payload: {} }, ...acknowledge(payload)]
+  } })
+  try {
+    const response = await handleChatCompletions({
+      body: { model: 'smart', messages: [{ role: 'user', content: 'x'.repeat(150000) }] },
+      outpostMgr: fakeMgr(server), options: { splitContext: true },
+    })
+    assert.equal(response.status, 200)
+    const result = await response.json()
+    assert.doesNotMatch(result.choices[0].message.content, /STORED-/)
+    const second = server.state.userMessages.filter(m => m.payload.text.includes('Reply only with STORED-2'))
+    assert.equal(second.length, 2, 'the STORED-2 fragment is resent after the stray tool call')
+    assert.equal(second[0].payload.text, second[1].payload.text)
+  } finally { await server.close() }
+})
+
+test('splitContext accepts an acknowledgement that carries prose before the STORED-N token', async () => {
+  const server = await startFakeQuick({ script(payload) {
+    const ack = payload.text.match(/\nReply only with (STORED-\d+)$/)?.[1]
+    if (!ack) return defaultScript(payload)
+    return [
+      { type: 'turn_usage', payload: { input_tokens: 10, output_tokens: 20 } },
+      { type: 'message_complete', payload: { text: `Still more raw material to come, I'll wait for the rest.${ack}` } },
+    ]
+  } })
+  try {
+    const response = await handleChatCompletions({
+      body: { model: 'smart', messages: [{ role: 'user', content: 'x'.repeat(90000) }] },
+      outpostMgr: fakeMgr(server), options: { splitContext: true },
+    })
+    assert.equal(response.status, 200)
+    const result = await response.json()
+    assert.doesNotMatch(result.choices[0].message.content, /STORED-|raw material/)
+  } finally { await server.close() }
 })
 
 test('splitContext rebuilds an expired thread once but never replays an acknowledged part', async () => {
