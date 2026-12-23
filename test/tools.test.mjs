@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { normalizeTools, aliasClientTools, aliasToolChoice, buildToolPreamble, createToolCallParser, slimSchema, createSourcesStripper, rewriteMessagesForHonestJson, repairBareQuotes } from '../lib/tools.mjs'
+import { normalizeTools, aliasClientTools, aliasToolChoice, buildToolPreamble, createToolCallParser, slimSchema, createSourcesStripper, rewriteMessagesForHonestJson, repairBareQuotes, repairBrackets } from '../lib/tools.mjs'
 import { byteLen } from '../lib/translate.mjs'
 
 test('normalizeTools keeps only named function tools', () => {
@@ -364,6 +364,30 @@ test('aliasToolChoice rewrites named OpenAI and Anthropic tool choices', () => {
   )
 })
 
+
+test('repairBrackets inserts a closer the model dropped before a mismatched one', () => {
+  const broken = '{"status": "need_tool", "calls": [{"name": "write_file", "input": {"content": "x"}]}'
+  assert.equal(JSON.parse(repairBrackets(broken)).calls[0].name, 'write_file')
+  const clean = '{"a": {"b": [1, 2]}}'
+  assert.equal(repairBrackets(clean), clean)
+})
+
+test('json mode: a need_tool block with bare quotes, a raw newline and a dropped } still parses', () => {
+  // the shape of the 12-23 digest reply: 7 KB of markdown, bare ASCII quotes
+  // around 删设备, one real newline inside the string, and the call object's
+  // closing brace missing before "]}"
+  const content = '# 日报\n- 微信账号风控：多人反映"删设备"可保号，但账号已被删的设备会直接掉线。\n- 下一条：其他内容。'
+  const body = '{"status": "need_tool", "calls": [{"name": "write_file", "input": {"file_path": "generated/wechat-digest/2026-12-23.md", "content": "' + content + '"}]}'
+  const s = 'Now writing the full digest file.\n\n```json\n' + body + '\n```'
+  const p = createHonestJsonParser({ isKnownTool: (n) => n === 'write_file' })
+  let text = ''
+  const calls = []
+  for (const chunk of s.match(/[\s\S]{1,120}/g) ?? []) { const r = p.push(chunk); text += r.text; calls.push(...r.calls) }
+  const t = p.end(); text += t.text; calls.push(...t.calls)
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].name, 'write_file')
+  assert.match(calls[0].arguments.content, /多人反映"删设备"可保号/)
+})
 
 test('repairBareQuotes escapes ASCII quotes inside a JSON string value and leaves real ones alone', () => {
   const raw = '{"content": "一旦某板块被"封控"信号拦下，当天不追。","ok": true}'
