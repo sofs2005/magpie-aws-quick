@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { normalizeTools, aliasClientTools, aliasToolChoice, buildToolPreamble, createToolCallParser, slimSchema, createSourcesStripper, rewriteMessagesForHonestJson } from '../lib/tools.mjs'
+import { normalizeTools, aliasClientTools, aliasToolChoice, buildToolPreamble, createToolCallParser, slimSchema, createSourcesStripper, rewriteMessagesForHonestJson, repairBareQuotes } from '../lib/tools.mjs'
 import { byteLen } from '../lib/translate.mjs'
 
 test('normalizeTools keeps only named function tools', () => {
@@ -364,6 +364,27 @@ test('aliasToolChoice rewrites named OpenAI and Anthropic tool choices', () => {
   )
 })
 
+
+test('repairBareQuotes escapes ASCII quotes inside a JSON string value and leaves real ones alone', () => {
+  const raw = '{"content": "一旦某板块被"封控"信号拦下，当天不追。","ok": true}'
+  assert.deepEqual(JSON.parse(repairBareQuotes(raw)), { content: '一旦某板块被"封控"信号拦下，当天不追。', ok: true })
+  const clean = '{"a": "b", "c": {"d": [1, 2]}}'
+  assert.equal(repairBareQuotes(clean), clean)
+})
+
+test('json mode: a need_tool block whose content carries bare ASCII quotes is still a call', () => {
+  const body = '{"status": "need_tool", "calls": [{"name": "write_file", "input": {"file_path": "generated/wechat-digest/2026-12-23.md", "content": "# 日报\n- 风控纪律：一旦某板块被"封控"信号拦下，当天不追。12-22 11:23\n- 另一条：因"大盘太烂"被另一条规则直接挡下。"}}]}'
+  const s = 'Confirmed: 2026-12-23 in Shanghai time. Now writing the full digest file.```json\n' + body + '\n```'
+  const p = createHonestJsonParser({ isKnownTool: (n) => n === 'write_file' })
+  let text = ''
+  const calls = []
+  for (const chunk of s.match(/[\s\S]{1,120}/g) ?? []) { const r = p.push(chunk); text += r.text; calls.push(...r.calls) }
+  const t = p.end(); text += t.text; calls.push(...t.calls)
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].name, 'write_file')
+  assert.match(calls[0].arguments.content, /被"封控"信号拦下/)
+  assert.ok(text.includes('Now writing the full digest file.'))
+})
 
 // --- createHonestJsonParser (smart-mode streaming JSON) ---------------------
 
